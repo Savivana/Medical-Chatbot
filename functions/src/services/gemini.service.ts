@@ -1,16 +1,36 @@
 // medical-chatbot/functions/src/services/gemini.service.ts
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
-const genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY!);
-
 export class GeminiService {
-  private embedModel = genAI.getGenerativeModel({ 
-    model: process.env.GEMINI_EMBED_MODEL || 'text-embedding-004' 
-  });
-  
-  private chatModel = genAI.getGenerativeModel({ 
-    model: process.env.GEMINI_MODEL || 'gemini-2.0-flash-exp' 
-  });
+  private _genAI: GoogleGenerativeAI | null = null;
+  private _embedModel: any = null;
+  private _chatModel: any = null;
+
+  private get genAI() {
+    if (!this._genAI) {
+      this._genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY!);
+    }
+    return this._genAI;
+  }
+
+  private get embedModel() {
+    if (!this._embedModel) {
+      this._embedModel = this.genAI.getGenerativeModel({
+        model: process.env.GEMINI_EMBED_MODEL || 'gemini-embedding-001'
+      });
+    }
+    return this._embedModel;
+  }
+
+  private get chatModel() {
+    if (!this._chatModel) {
+      this._chatModel = this.genAI.getGenerativeModel(
+        { model: process.env.GEMINI_MODEL || 'gemini-2.5-flash' },
+        { apiVersion: 'v1alpha' }
+      );
+    }
+    return this._chatModel;
+  }
 
   async generateEmbedding(text: string): Promise<number[]> {
     try {

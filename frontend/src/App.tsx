@@ -65,7 +65,13 @@ export default function App() {
   const loadMessages = async (threadId: string) => {
     try {
       const data = await chatApi.getMessages(threadId);
-      setMessages(data);
+      setMessages((prev) => {
+        // Prevent wiping optimistic messages if server hasn't saved them yet
+        if (data.length === 0 && prev.length > 0) {
+          return prev;
+        }
+        return data;
+      });
     } catch (error) {
       console.error('Failed to load messages:', error);
     }
@@ -103,16 +109,24 @@ export default function App() {
   const handleSendMessage = async (content: string) => {
     if (!user || needsName) return;
 
-    // If user hasn't created a thread yet, create one first.
-    // User can press Send again (simple flow, no extra complexity).
-    if (!activeThreadId) {
-      await handleCreateThread();
-      return;
+    let targetThreadId = activeThreadId;
+
+    if (!targetThreadId) {
+      try {
+        const newThread = await chatApi.createThread();
+        setThreads((prev) => [newThread, ...prev]);
+        setActiveThreadId(newThread.id);
+        targetThreadId = newThread.id;
+      } catch (error) {
+        console.error('Failed to create thread:', error);
+        alert('Failed to create thread. Please try again.');
+        return;
+      }
     }
 
     const userMessage: Message = {
       id: nanoid(),
-      threadId: activeThreadId,
+      threadId: targetThreadId,
       role: 'user',
       content,
       timestamp: Date.now(),
@@ -123,11 +137,17 @@ export default function App() {
 
     try {
       const response = await chatApi.sendMessage({
-        threadId: activeThreadId,
+        threadId: targetThreadId,
         message: content,
       });
 
-      setMessages((prev) => [...prev, response.message]);
+      setMessages((prev) => {
+        const hasUserMsg = prev.some(m => m.id === userMessage.id);
+        if (!hasUserMsg) {
+          return [...prev, userMessage, response.message];
+        }
+        return [...prev, response.message];
+      });
       await loadThreads();
     } catch (error) {
       console.error('Failed to send message:', error);

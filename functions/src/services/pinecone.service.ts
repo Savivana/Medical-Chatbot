@@ -2,10 +2,18 @@
 import { Pinecone } from '@pinecone-database/pinecone';
 import type { RetrievedContext } from '../types';
 
-const pc = new Pinecone({ apiKey: process.env.PINECONE_API_KEY! });
-
 export class PineconeService {
-  private index = pc.index(process.env.PINECONE_INDEX_NAME!);
+  private _pc: Pinecone | null = null;
+  private _index: any = null;
+
+  private get index() {
+    if (!this._index) {
+      this._pc = new Pinecone({ apiKey: process.env.PINECONE_API_KEY! });
+      this._index = this._pc.index(process.env.PINECONE_INDEX_NAME!);
+    }
+    return this._index;
+  }
+
   private namespace = process.env.PINECONE_NAMESPACE || 'gale_v1';
 
   async query(embedding: number[], topK: number = 5): Promise<RetrievedContext[]> {
@@ -16,7 +24,7 @@ export class PineconeService {
         includeMetadata: true,
       });
 
-      return results.matches.map(match => ({
+      return results.matches.map((match: any) => ({
         text: (match.metadata?.text as string) || '',
         page: (match.metadata?.page as number) || 0,
         score: match.score || 0,
